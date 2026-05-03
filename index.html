@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ระบบเช็คชื่อด้วยใบหน้า | คณะอุตสาหกรรมเกษตร ม.อ.</title>
+
+<!-- Face API -->
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+<style>
+/* ===== PSU AGRO COLOR SYSTEM ===== */
+:root {
+  --pink:      #C41E6E;
+  --pink-dark: #9A1555;
+  --pink-med:  #E03080;
+  --pink-lite: #F5A7CB;
+  --pink-pale: #FDF0F6;
+  --pink-bg:   #FFF5FA;
+  --gray-900:  #1A0F14;
+  --gray-700:  #4A3040;
+  --gray-500:  #876070;
+  --gray-200:  #EDD8E5;
+  --gray-100:  #F7EEF3;
+  --white:     #FFFFFF;
+  --green:     #28A745;
+  --yellow:    #FFC107;
+  --blue:      #007BFF;
+  --red:       #DC3545;
+  --shadow:    0 4px 24px rgba(196,30,110,0.12);
+  --shadow-lg: 0 8px 40px rgba(196,30,110,0.20);
+  --radius:    14px;
+  --radius-sm: 8px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Sarabun', sans-serif;
+  background: var(--pink-bg);
+  color: var(--gray-900);
+  min-height: 100vh;
+  font-size: 15px;
+}
+
+/* ===== HEADER ===== */
+.header {
+  background: linear-gradient(135deg, var(--pink-dark) 0%, var(--pink) 60%, var(--pink-med) 100%);
+  padding: 0 24px;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 4px 20px rgba(196,30,110,0.3);
+}
+.header-inner {
+  max-width: 1200px; margin: 0 auto;
+  display: flex; align-items: center; gap: 16px;
+  height: 64px;
+}
+.header-logo {
+  width: 42px; height: 42px; border-radius: 50%;
+  object-fit: contain; background: #fff;
+  padding: 4px; flex-shrink: 0;
+}
+.header-title { flex: 1; }
+.header-title h1 {
+  font-family: 'Prompt', sans-serif;
+  font-size: 16px; font-weight: 600; color: #fff; line-height: 1.2;
+}
+.header-title p { font-size: 12px; color: rgba(255,255,255,0.80); }
+
+.header-status {
+  display: flex; align-items: center; gap: 8px;
+}
+.status-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #ccc; flex-shrink: 0;
+  transition: background .3s;
+}
+.status-dot.loading { background: var(--yellow); animation: pulse 1s infinite; }
+.status-dot.ready   { background: var(--green); }
+.status-dot.error   { background: var(--red); }
+.status-label { font-size: 12px; color: rgba(255,255,255,0.9); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ===== TABS ===== */
+.tabs-bar {
+  background: var(--white);
+  border-bottom: 2px solid var(--gray-200);
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+}
+.tabs-bar::-webkit-scrollbar { display: none; }
+.tabs-inner {
+  max-width: 1200px; margin: 0 auto;
+  display: flex; gap: 0;
+}
+.tab-btn {
+  padding: 14px 22px;
+  font-family: 'Sarabun', sans-serif;
+  font-size: 14px; font-weight: 500;
+  color: var(--gray-500);
+  background: none; border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer; white-space: nowrap;
+  display: flex; align-items: center; gap: 6px;
+  transition: all .2s;
+}
+.tab-btn:hover { color: var(--pink); }
+.tab-btn.active {
+  color: var(--pink);
+  border-bottom-color: var(--pink);
+  font-weight: 600;
+}
+.tab-icon { font-size: 16px; }
+
+/* ===== MAIN CONTENT ===== */
+.main {
+  max-width: 1200px; margin: 0 auto;
+  padding: 24px 16px;
+}
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gray-100);
+  display: flex; align-items: center; gap: 10px;
+}
+.card-header h2 {
+  font-family: 'Prompt', sans-serif;
+  font-size: 16px; font-weight: 600; color: var(--gray-900);
+}
+.card-body { padding: 20px; }
+
+/* ===== SUMMARY CARDS ===== */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 14px; margin-bottom: 20px;
+}
+.stat-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 18px 16px; text-align: center;
+  box-shadow: var(--shadow);
+  border-top: 4px solid var(--pink);
+  transition: transform .2s;
+}
+.stat-card:hover { transform: translateY(-2px); }
+.stat-card.green  { border-top-color: var(--green); }
+.stat-card.yellow { border-top-color: var(--yellow); }
+.stat-card.blue   { border-top-color: var(--blue); }
+.stat-card.red    { border-top-color: var(--red); }
+.stat-value {
+  font-family: 'Prompt', sans-serif;
+  font-size: 36px; font-weight: 700;
+  color: var(--pink); line-height: 1;
+}
+.stat-card.green  .stat-value { color: var(--green); }
+.stat-card.yellow .stat-value { color: #d39e00; }
+.stat-card.blue   .stat-value { color: var(--blue); }
+.stat-card.red    .stat-value { color: var(--red); }
+.stat-label { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
+
+/* ===== CAMERA SECTION ===== */
+.camera-wrap {
+  position: relative;
+  background: #111;
+  border-radius: var(--radius);
+  overflow: hidden;
+  aspect-ratio: 4/3;
+  max-height: 480px;
+}
+#videoEl {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+#overlayCanvas {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+.camera-overlay-ui {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px;
+  background: linear-gradient(to top, rgba(0,0,0,.6) 0%, transparent 50%);
+  pointer-events: none;
+}
+.camera-mode-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.15); backdrop-filter: blur(8px);
+  color: #fff; font-size: 13px; padding: 5px 12px;
+  border-radius: 20px; align-self: flex-start;
+}
+.camera-msg {
+  color: #fff; font-size: 14px; margin-top: 6px;
+  text-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+#camPlaceholder {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: #666; gap: 12px; background: #f5f5f5;
+}
+#camPlaceholder .ph-icon { font-size: 64px; }
+#camPlaceholder p { font-size: 14px; text-align:center; padding:0 16px; }
+
+/* ===== UPLOAD FALLBACK ===== */
+.upload-fallback {
+  position: absolute; inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center; justify-content: center;
+  background: #f5f5f5; gap: 12px;
+  padding: 20px;
+}
+.upload-fallback.show { display: flex; }
+.upload-btn-label {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, var(--pink), var(--pink-med));
+  color: #fff; padding: 12px 28px;
+  border-radius: var(--radius-sm);
+  font-family: 'Sarabun', sans-serif;
+  font-size: 15px; font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(196,30,110,0.30);
+  transition: all .2s;
+}
+.upload-btn-label:hover { transform: translateY(-1px); }
+.upload-btn-label input { display: none; }
+
+/* ===== BUTTONS ===== */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  font-family: 'Sarabun', sans-serif;
+  font-size: 14px; font-weight: 600;
+  border: none; cursor: pointer;
+  transition: all .2s;
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--pink), var(--pink-med));
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(196,30,110,0.30);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(196,30,110,0.40);
+}
+.btn-secondary { background: var(--gray-100); color: var(--gray-700); }
+.btn-secondary:hover:not(:disabled) { background: var(--gray-200); }
+.btn-success {
+  background: linear-gradient(135deg, #28a745, #20c864);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(40,167,69,0.25);
+}
+.btn-danger { background: linear-gradient(135deg, #dc3545, #e85f6c); color: #fff; }
+.btn-outline { background: transparent; border: 2px solid var(--pink); color: var(--pink); }
+.btn-outline:hover:not(:disabled) { background: var(--pink-pale); }
+.btn-sm { padding: 6px 14px; font-size: 13px; }
+.btn-block { width: 100%; justify-content: center; }
+.btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ===== FORMS ===== */
+.form-group { margin-bottom: 16px; }
+label {
+  display: block;
+  font-size: 13px; font-weight: 600;
+  color: var(--gray-700); margin-bottom: 6px;
+}
+input[type=text], input[type=number], select, textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  font-family: 'Sarabun', sans-serif;
+  font-size: 14px; color: var(--gray-900);
+  background: var(--white);
+  transition: border-color .2s;
+  outline: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px rgba(196,30,110,0.1);
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width:600px) { .form-grid { grid-template-columns: 1fr; } }
+
+/* ===== PERMISSION WARNING ===== */
+.perm-warning {
+  background: #fff3cd;
+  border: 2px solid #ffc107;
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #856404;
+  display: none;
+}
+.perm-warning.show { display: block; }
+.perm-warning strong { display: block; margin-bottom: 6px; font-size: 14px; }
+.perm-steps { margin: 8px 0 0 16px; line-height: 2; }
+
+/* ===== TOAST ===== */
+#toastContainer {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex; flex-direction: column; gap: 8px;
+  align-items: center; min-width: 280px;
+}
+.toast {
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  color: #fff; font-size: 14px; font-weight: 500;
+  box-shadow: 0 4px 20px rgba(0,0,0,.2);
+  animation: slideUp .3s ease;
+  max-width: 420px; text-align: center;
+}
+.toast.success { background: linear-gradient(135deg, #28a745, #20c864); }
+.toast.error   { background: linear-gradient(135deg, #dc3545, #e85f6c); }
+.toast.info    { background: linear-gradient(135deg, var(--pink), var(--pink-med)); }
+.toast.warning { background: linear-gradient(135deg, #d39e00, #ffc107); color: #1a1a1a; }
+@keyframes slideUp {
+  from { opacity:0; transform:translateY(20px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* ===== RESULT BOX ===== */
+.result-box {
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-top: 12px;
+  font-size: 14px; font-weight: 500;
+  display: none;
+}
+.result-box.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.result-box.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+.result-box.warning { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+.result-box.info    { background: var(--pink-pale); color: var(--pink-dark); border: 1px solid var(--pink-lite); }
+
+/* ===== ATTENDANCE TABLE ===== */
+.att-table-wrap { overflow-x: auto; border-radius: var(--radius-sm); }
+.att-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.att-table th {
+  background: var(--pink); color: #fff;
+  padding: 11px 14px; text-align: left;
+  font-weight: 600; white-space: nowrap;
+}
+.att-table td { padding: 10px 14px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
+.att-table tr:last-child td { border-bottom: none; }
+.att-table tbody tr:hover { background: var(--pink-pale); }
+.badge {
+  display: inline-block; padding: 3px 10px;
+  border-radius: 20px; font-size: 12px; font-weight: 600;
+}
+.badge-green  { background: #d4edda; color: #155724; }
+.badge-yellow { background: #fff3cd; color: #856404; }
+.badge-blue   { background: #d1ecf1; color: #0c5460; }
+.badge-red    { background: #f8d7da; color: #721c24; }
+.badge-gray   { background: var(--gray-100); color: var(--gray-500); }
+
+/* ===== STUDENT LIST ===== */
+.student-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+.student-card {
+  background: var(--white); border-radius: var(--radius);
+  padding: 16px; box-shadow: var(--shadow);
+  display: flex; align-items: center; gap: 14px;
+  transition: transform .2s;
+}
+.student-card:hover { transform: translateY(-2px); }
+.student-avatar {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--pink), var(--pink-med));
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 18px; font-weight: 700; flex-shrink: 0;
+}
+.student-info { flex: 1; min-width: 0; }
+.student-name { font-weight: 600; font-size: 14px; }
+.student-sub  { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+.student-face-status {
+  font-size: 11px; margin-top: 4px;
+  padding: 2px 8px; border-radius: 10px; display: inline-block;
+}
+.face-registered   { background: #d4edda; color: #155724; }
+.face-unregistered { background: #f8d7da; color: #721c24; }
+
+/* ===== PROGRESS BAR ===== */
+.progress-wrap { margin-top: 16px; }
+.progress-label { font-size: 13px; color: var(--gray-500); margin-bottom: 6px; display: flex; justify-content: space-between; }
+.progress-bar { height: 8px; background: var(--gray-200); border-radius: 4px; overflow: hidden; }
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--pink), var(--pink-med));
+  border-radius: 4px; transition: width .5s ease;
+}
+
+/* ===== LOADING ===== */
+.spinner {
+  display: inline-block; width: 18px; height: 18px;
+  border: 3px solid rgba(255,255,255,.3);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin .7s linear infinite; vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== DATE PICKER ===== */
+.date-row {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.date-row label { margin-bottom: 0; white-space: nowrap; }
+
+/* ===== REGISTER SNAP ===== */
+#snapCanvas { display: none; }
+.snap-preview {
+  width: 100%; max-width: 300px;
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  margin: 12px auto; display: block;
+}
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.5); z-index: 500;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: #fff; border-radius: var(--radius);
+  padding: 24px; max-width: 480px; width: 90%;
+  box-shadow: var(--shadow-lg);
+  animation: modalIn .25s ease;
+}
+@keyframes modalIn {
+  from { opacity:0; transform:scale(.9); }
+  to   { opacity:1; transform:scale(1); }
+}
+.modal-title { font-family:'Prompt',sans-serif; font-size:17px; font-weight:600; margin-bottom:16px; color: var(--pink); }
+.modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:16px; }
+
+@media (max-width: 768px) {
+  .header-title h1 { font-size: 14px; }
+  .tab-btn { padding: 12px 14px; font-size: 13px; }
+  .main { padding: 16px 12px; }
+  .form-grid { grid-template-columns: 1fr; }
+}
+@media (max-width:900px){
+  #checkLayout { grid-template-columns: 1fr !important; }
+  #regLayout   { grid-template-columns: 1fr !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-inner">
+    <img class="header-logo"
+      src="https://agro.psu.ac.th/agro6/wp-content/uploads/2026/03/logo512x512px-wordpress.png"
+      alt="PSU Agro Logo"
+      onerror="this.src='https://agro.psu.ac.th/agro6/wp-content/uploads/2023/03/logo512x512px-wordpress-1.png'"/>
+    <div class="header-title">
+      <h1>ระบบเช็คชื่อด้วยใบหน้า</h1>
+      <p>คณะอุตสาหกรรมเกษตร มหาวิทยาลัยสงขลานครินทร์</p>
+    </div>
+    <div class="header-status">
+      <div class="status-dot loading" id="aiStatusDot"></div>
+      <span class="status-label" id="aiStatusLabel">กำลังโหลด AI...</span>
+    </div>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs-bar">
+  <div class="tabs-inner">
+    <button class="tab-btn active" onclick="switchTab('check',this)"><span class="tab-icon">📷</span>เช็คชื่อ</button>
+    <button class="tab-btn" onclick="switchTab('register',this)"><span class="tab-icon">👤</span>ลงทะเบียน</button>
+    <button class="tab-btn" onclick="switchTab('summary',this)"><span class="tab-icon">📊</span>สรุปผล</button>
+    <button class="tab-btn" onclick="switchTab('students',this)"><span class="tab-icon">🎓</span>รายชื่อนักเรียน</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main class="main">
+
+<!-- ======= TAB: CHECK ======= -->
+<div id="tab-check" class="tab-panel active">
+
+  <div class="summary-grid">
+    <div class="stat-card"><div class="stat-value" id="sc-total">-</div><div class="stat-label">นักเรียนทั้งหมด</div></div>
+    <div class="stat-card green"><div class="stat-value" id="sc-present">-</div><div class="stat-label">มาเรียน</div></div>
+    <div class="stat-card yellow"><div class="stat-value" id="sc-late">-</div><div class="stat-label">สาย</div></div>
+    <div class="stat-card blue"><div class="stat-value" id="sc-leave">-</div><div class="stat-label">ลา</div></div>
+    <div class="stat-card red"><div class="stat-value" id="sc-absent">-</div><div class="stat-label">ขาด</div></div>
+  </div>
+
+  <div class="progress-wrap" style="margin-bottom:20px;">
+    <div class="progress-label"><span>ความคืบหน้าการเช็คชื่อวันนี้</span><span id="progressPct">0%</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  </div>
+
+  <!-- ⚠️ Camera Permission Warning -->
+  <div class="perm-warning" id="permWarning">
+    <strong>⚠️ กล้องถูกบล็อก — ใช้การอัปโหลดรูปภาพแทนได้</strong>
+    หากต้องการใช้กล้อง ให้ทำตามขั้นตอนนี้:<br>
+    <ol class="perm-steps">
+      <li>คลิกไอคอน 🔒 หรือ 📷 ที่แถบ URL บนสุด</li>
+      <li>เลือก <b>Camera → Allow</b></li>
+      <li>กด <b>Reload</b> หน้าเว็บ แล้วเปิดกล้องใหม่</li>
+    </ol>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 320px; gap:20px;" id="checkLayout">
+
+    <!-- Camera Card -->
+    <div class="card">
+      <div class="card-header">
+        <span>📷</span>
+        <h2>กล้องตรวจจับใบหน้า</h2>
+        <span style="margin-left:auto;font-size:12px;color:var(--gray-500)" id="faceCountLabel"></span>
+      </div>
+      <div class="card-body" style="padding:16px">
+
+        <div class="camera-wrap" id="cameraWrap">
+          <video id="videoEl" autoplay muted playsinline></video>
+          <canvas id="overlayCanvas"></canvas>
+          <div class="camera-overlay-ui">
+            <div class="camera-mode-badge">
+              <span id="modeDot" style="width:8px;height:8px;border-radius:50%;background:#ccc;display:inline-block"></span>
+              <span id="modeLabel">รอเปิดกล้อง</span>
+            </div>
+            <div class="camera-msg" id="cameraMsg"></div>
+          </div>
+
+          <!-- Placeholder -->
+          <div id="camPlaceholder">
+            <div class="ph-icon">📷</div>
+            <p>กดปุ่มด้านล่างเพื่อเปิดกล้อง<br><small style="color:#999">หรือใช้ปุ่มอัปโหลดรูปภาพแทน</small></p>
+          </div>
+
+          <!-- Upload Fallback (แสดงเมื่อกล้องใช้ไม่ได้) -->
+          <div class="upload-fallback" id="checkUploadFallback">
+            <div style="font-size:52px">🖼️</div>
+            <p style="font-weight:600;font-size:15px;color:var(--gray-700)">โหมดอัปโหลดรูปภาพ</p>
+            <p style="font-size:13px;color:var(--gray-500);text-align:center">เลือกรูปถ่ายนักเรียน<br>ระบบจะสแกนใบหน้าอัตโนมัติ</p>
+            <label class="upload-btn-label">
+              📁 เลือกรูปภาพเช็คชื่อ
+              <input type="file" accept="image/*" capture="user" onchange="processCheckUpload(this)"/>
+            </label>
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-top:14px">
+          <button class="btn btn-primary" id="btnStartCamera" onclick="startCamera()">
+            🎥 เปิดกล้อง
+          </button>
+          <button class="btn btn-secondary" id="btnStopCamera" onclick="stopCamera()" style="display:none">
+            ⏹ ปิดกล้อง
+          </button>
+          <button class="btn btn-secondary" onclick="switchCameraFacing()" id="btnFlip" style="display:none">
+            🔄 สลับกล้อง
+          </button>
+          <!-- ปุ่มอัปโหลดเสมอ (fallback) -->
+          <label class="btn btn-secondary" id="btnUploadCheck" title="อัปโหลดรูปแทนกล้อง">
+            🖼️ อัปโหลดรูป
+            <input type="file" accept="image/*" capture="user" style="display:none" onchange="processCheckUpload(this)"/>
+          </label>
+        </div>
+
+        <div id="checkResultBox" class="result-box"></div>
+      </div>
+    </div>
+
+    <!-- Recent log -->
+    <div class="card">
+      <div class="card-header"><span>✅</span><h2>ล็อกการเช็คชื่อวันนี้</h2></div>
+      <div class="card-body" style="padding:12px; max-height:450px; overflow-y:auto">
+        <div id="logList" style="display:flex;flex-direction:column;gap:8px">
+          <p style="color:var(--gray-500);font-size:13px;text-align:center;margin-top:20px">ยังไม่มีการเช็คชื่อ</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /tab-check -->
+
+
+<!-- ======= TAB: REGISTER ======= -->
+<div id="tab-register" class="tab-panel">
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px" id="regLayout">
+
+    <div class="card">
+      <div class="card-header"><span>📝</span><h2>ข้อมูลนักเรียน</h2></div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>รหัสนักเรียน *</label>
+            <input type="text" id="regStudentId" placeholder="เช่น 6511001"/>
+          </div>
+          <div class="form-group">
+            <label>ชื่อ-สกุล *</label>
+            <input type="text" id="regName" placeholder="ชื่อ นามสกุล"/>
+          </div>
+          <div class="form-group">
+            <label>ชั้นเรียน</label>
+            <select id="regClass">
+              <option value="">-- เลือกชั้นเรียน --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>สาขาวิชา</label>
+            <input type="text" id="regDept" placeholder="เช่น เทคโนโลยีการอาหาร"/>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;box-shadow:none;border:2px solid var(--gray-200)">
+          <div class="card-body" style="padding:14px">
+            <div class="camera-wrap" id="regCameraWrap" style="max-height:320px">
+              <video id="regVideoEl" autoplay muted playsinline></video>
+              <canvas id="regOverlayCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)"></canvas>
+
+              <!-- Placeholder ลงทะเบียน -->
+              <div id="regCamPlaceholder" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f5f5f5;gap:10px;color:#666">
+                <div style="font-size:48px">📸</div>
+                <p style="font-size:13px;text-align:center">กดเปิดกล้อง หรืออัปโหลดรูปภาพ</p>
+              </div>
+
+              <!-- Upload Fallback ลงทะเบียน -->
+              <div class="upload-fallback" id="regUploadFallback">
+                <div style="font-size:44px">🖼️</div>
+                <p style="font-weight:600;color:var(--gray-700)">อัปโหลดรูปถ่าย</p>
+                <label class="upload-btn-label" style="font-size:13px;padding:10px 20px">
+                  📁 เลือกรูปภาพ
+                  <input type="file" accept="image/*" capture="user" onchange="processRegUpload(this)"/>
+                </label>
+              </div>
+            </div>
+
+            <div class="btn-group" style="margin-top:12px">
+              <button class="btn btn-secondary btn-sm" id="btnRegOpenCam" onclick="startRegCamera()">🎥 เปิดกล้อง</button>
+              <button class="btn btn-primary btn-sm" id="btnCapture" onclick="captureFrame()" disabled>📸 สแกนใบหน้า</button>
+              <label class="btn btn-secondary btn-sm" title="อัปโหลดรูปแทน">
+                🖼️ อัปโหลดรูป
+                <input type="file" accept="image/*" capture="user" style="display:none" onchange="processRegUpload(this)"/>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div id="regResultBox" class="result-box" style="margin-top:12px"></div>
+
+        <div style="margin-top:14px">
+          <button class="btn btn-success btn-block" id="btnRegister" onclick="submitRegister()" disabled>
+            <span>💾</span> บันทึกลงทะเบียน
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span>👁</span><h2>ตัวอย่างใบหน้าที่จะบันทึก</h2></div>
+      <div class="card-body" style="text-align:center">
+        <canvas id="snapCanvas"></canvas>
+        <img id="snapPreview" class="snap-preview" style="display:none"/>
+        <div id="snapPlaceholder" style="padding:40px 20px;color:var(--gray-500)">
+          <div style="font-size:64px">🤳</div>
+          <p style="margin-top:12px;font-size:14px">เปิดกล้องและสแกนใบหน้าก่อน<br>ระบบจะแสดงตัวอย่างที่นี่</p>
+        </div>
+        <div id="faceDataInfo" style="display:none;margin-top:14px">
+          <div class="result-box success" style="display:block">
+            ✅ ตรวจพบใบหน้าแล้ว พร้อมบันทึก<br>
+            <small>ข้อมูล: 128 มิติ (ตัวเลขเท่านั้น ไม่มีรูปภาพ)</small>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+            <button class="btn btn-secondary btn-sm" onclick="resetCapture()">🔄 สแกนใหม่</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /tab-register -->
+
+
+<!-- ======= TAB: SUMMARY ======= -->
+<div id="tab-summary" class="tab-panel">
+  <div class="card">
+    <div class="card-header"><span>📅</span><h2>สรุปการเช็คชื่อรายวัน</h2></div>
+    <div class="card-body">
+      <div class="date-row">
+        <label>วันที่:</label>
+        <input type="date" id="summaryDate" style="width:auto;min-width:160px" onchange="loadSummaryDate()"/>
+        <button class="btn btn-primary btn-sm" onclick="loadSummaryDate()">🔍 ดูข้อมูล</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV()">📥 ส่งออก CSV</button>
+      </div>
+      <div class="summary-grid">
+        <div class="stat-card"><div class="stat-value" id="sum-total">-</div><div class="stat-label">ทั้งหมด</div></div>
+        <div class="stat-card green"><div class="stat-value" id="sum-present">-</div><div class="stat-label">มาเรียน</div></div>
+        <div class="stat-card yellow"><div class="stat-value" id="sum-late">-</div><div class="stat-label">สาย</div></div>
+        <div class="stat-card blue"><div class="stat-value" id="sum-leave">-</div><div class="stat-label">ลา</div></div>
+        <div class="stat-card red"><div class="stat-value" id="sum-absent">-</div><div class="stat-label">ขาด</div></div>
+      </div>
+      <div class="att-table-wrap">
+        <table class="att-table">
+          <thead>
+            <tr>
+              <th>#</th><th>รหัส</th><th>ชื่อ-สกุล</th>
+              <th>ชั้นเรียน</th><th>เวลา</th><th>สถานะ</th><th>แก้ไข</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTbody">
+            <tr><td colspan="7" style="text-align:center;padding:30px;color:var(--gray-500)">เลือกวันที่และกดดูข้อมูล</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div><!-- /tab-summary -->
+
+
+<!-- ======= TAB: STUDENTS ======= -->
+<div id="tab-students" class="tab-panel">
+  <div class="card">
+    <div class="card-header">
+      <span>🎓</span><h2>รายชื่อนักเรียนที่ลงทะเบียน</h2>
+      <div style="margin-left:auto;display:flex;gap:10px">
+        <input type="text" id="searchInput" placeholder="🔍 ค้นหา..." style="width:200px" oninput="filterStudents()"/>
+        <button class="btn btn-secondary btn-sm" onclick="loadStudents()">🔄 รีเฟรช</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div id="studentGrid" class="student-grid">
+        <p style="color:var(--gray-500);font-size:14px">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+  </div>
+</div><!-- /tab-students -->
+
+</main>
+
+<!-- Toast -->
+<div id="toastContainer"></div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ แก้ไขสถานะการเช็คชื่อ</div>
+    <div class="form-group">
+      <label>ชื่อนักเรียน</label>
+      <input type="text" id="editName" readonly style="background:var(--gray-100)"/>
+    </div>
+    <div class="form-group">
+      <label>สถานะ</label>
+      <select id="editStatus">
+        <option value="มา">✅ มาเรียน</option>
+        <option value="สาย">🕐 สาย</option>
+        <option value="ลา">📋 ลา</option>
+        <option value="ขาด">❌ ขาด</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>หมายเหตุ</label>
+      <input type="text" id="editNotes" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveEdit()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- JAVASCRIPT -->
+<!-- ============================================================ -->
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const STATE = {
+  aiReady:            false,
+  students:           [],
+  labeledDescriptors: null,
+  stream:             null,
+  regStream:          null,
+  checkInterval:      null,
+  regDetectLoop:      null,
+  faceDescriptor:     null,
+  todayChecked:       new Set(),
+  currentFacing:      'user',
+  editTarget:         { date:'', studentId:'' },
+  cameraAvailable:    true,  // สมมติว่าใช้ได้ก่อน
+};
+
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', async () => {
+  document.getElementById('summaryDate').value = todayISO();
+  await loadAIModels();
+  loadStudents();
+  loadClasses();
+  loadDailySummaryCards();
+  loadTodayChecked();
+  checkCameraAvailability(); // ตรวจสอบกล้องล่วงหน้า
+});
+
+// ตรวจสอบ permission กล้องล่วงหน้า (ไม่บังคับเปิด)
+async function checkCameraAvailability() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      STATE.cameraAvailable = false;
+      showPermWarning();
+      return;
+    }
+    // ถ้า browser รองรับ Permissions API
+    if (navigator.permissions) {
+      const perm = await navigator.permissions.query({ name: 'camera' });
+      if (perm.state === 'denied') {
+        STATE.cameraAvailable = false;
+        showPermWarning();
+      }
+      // ติดตามการเปลี่ยนแปลง
+      perm.onchange = () => {
+        if (perm.state === 'denied') { STATE.cameraAvailable = false; showPermWarning(); }
+        else { STATE.cameraAvailable = true; hidePermWarning(); }
+      };
+    }
+  } catch(e) {
+    // browser ไม่รองรับ permissions API — ไม่เป็นไร
+  }
+}
+
+function showPermWarning() { document.getElementById('permWarning').classList.add('show'); }
+function hidePermWarning() { document.getElementById('permWarning').classList.remove('show'); }
+
+async function loadAIModels() {
+  setAIStatus('loading', 'กำลังโหลด AI...');
+  try {
+    await Promise.all([
+      faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+    ]);
+    STATE.aiReady = true;
+    setAIStatus('ready', 'AI พร้อมใช้งาน');
+    showToast('ระบบ AI พร้อมใช้งานแล้ว 🎉', 'success');
+  } catch(e) {
+    setAIStatus('error', 'โหลด AI ไม่ได้');
+    showToast('โหลดโมเดล AI ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+function setAIStatus(state, label) {
+  document.getElementById('aiStatusDot').className = 'status-dot ' + state;
+  document.getElementById('aiStatusLabel').textContent = label;
+}
+
+// ============================================================
+// SHEETS API
+// ============================================================
+function callSheets(action, params) {
+  return new Promise((resolve, reject) => {
+    if (typeof google === 'undefined') { resolve(getMockData(action)); return; }
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)
+      .processRequest(action, params || {});
+  });
+}
+
+function getMockData(action) {
+  if (action === 'getStudents') return { success: true, students: [] };
+  if (action === 'getClasses') return { success: true, classes: [
+    { className:'AIT101', department:'เทคโนโลยีการอาหาร', year:'1' },
+    { className:'BT101',  department:'เทคโนโลยีชีวภาพ',   year:'1' },
+  ]};
+  if (action === 'getDailySummary') return { success:true, total:0, present:0, late:0, leave:0, absent:0 };
+  if (action === 'getAttendance')   return { success:true, records:[] };
+  return { success: true };
+}
+
+// ============================================================
+// STUDENTS
+// ============================================================
+async function loadStudents() {
+  try {
+    const res = await callSheets('getStudents');
+    if (res.success) {
+      STATE.students = res.students || [];
+      buildLabeledDescriptors();
+      renderStudentGrid(STATE.students);
+      document.getElementById('sc-total').textContent = STATE.students.length;
+    }
+  } catch(e) { console.error('loadStudents:', e); }
+}
+
+function buildLabeledDescriptors() {
+  const withFace = STATE.students.filter(s => s.faceDescriptor && s.faceDescriptor.length > 0);
+  if (withFace.length === 0) { STATE.labeledDescriptors = null; return; }
+  STATE.labeledDescriptors = withFace.map(s =>
+    new faceapi.LabeledFaceDescriptors(s.studentId, [new Float32Array(s.faceDescriptor)])
+  );
+}
+
+function renderStudentGrid(students) {
+  const grid = document.getElementById('studentGrid');
+  if (!students || students.length === 0) {
+    grid.innerHTML = '<p style="color:var(--gray-500);font-size:14px;grid-column:1/-1">ยังไม่มีนักเรียนในระบบ กรุณาลงทะเบียนก่อน</p>';
+    return;
+  }
+  grid.innerHTML = students.map(s => `
+    <div class="student-card">
+      <div class="student-avatar">${getInitial(s.name)}</div>
+      <div class="student-info">
+        <div class="student-name">${escHtml(s.name)}</div>
+        <div class="student-sub">รหัส: ${escHtml(s.studentId)} | ${escHtml(s.class)}</div>
+        <span class="student-face-status ${s.faceDescriptor ? 'face-registered':'face-unregistered'}">
+          ${s.faceDescriptor ? '✅ ลงทะเบียนแล้ว':'❌ ยังไม่มีใบหน้า'}
+        </span>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="confirmDeleteStudent('${s.studentId}','${escHtml(s.name)}')">🗑</button>
+    </div>
+  `).join('');
+}
+
+function filterStudents() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  renderStudentGrid(STATE.students.filter(s =>
+    s.name.toLowerCase().includes(q) ||
+    s.studentId.toLowerCase().includes(q) ||
+    s.class.toLowerCase().includes(q)
+  ));
+}
+
+async function confirmDeleteStudent(id, name) {
+  if (!confirm(`ลบข้อมูลนักเรียน "${name}" ออกจากระบบ?`)) return;
+  try {
+    const res = await callSheets('deleteStudent', { studentId: id });
+    if (res.success) { showToast(res.message, 'success'); loadStudents(); }
+    else showToast(res.error || 'เกิดข้อผิดพลาด', 'error');
+  } catch(e) { showToast('เกิดข้อผิดพลาด: ' + e.message, 'error'); }
+}
+
+async function loadClasses() {
+  try {
+    const res = await callSheets('getClasses');
+    if (res.success) {
+      const sel = document.getElementById('regClass');
+      sel.innerHTML = '<option value="">-- เลือกชั้นเรียน --</option>';
+      (res.classes || []).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.className;
+        opt.textContent = `${c.className} (${c.department})`;
+        sel.appendChild(opt);
+      });
+    }
+  } catch(e) {}
+}
+
+// ============================================================
+// CAMERA — CHECK (แก้ไขหลัก)
+// ============================================================
+async function startCamera() {
+  if (!STATE.aiReady) { showToast('โมเดล AI ยังไม่พร้อม กรุณารอสักครู่', 'warning'); return; }
+
+  // *** แก้ไขจุดที่ 1: ตรวจ permission ก่อน ***
+  try {
+    if (navigator.permissions) {
+      const perm = await navigator.permissions.query({ name: 'camera' });
+      if (perm.state === 'denied') {
+        showPermWarning();
+        showCheckUploadFallback();
+        showToast('กล้องถูกบล็อก — กรุณาใช้ปุ่มอัปโหลดรูปภาพแทน', 'warning');
+        return;
+      }
+    }
+  } catch(e) {} // browser เก่าข้ามได้
+
+  // *** แก้ไขจุดที่ 2: ลด constraints ให้เรียบที่สุด ***
+  const constraintsList = [
+    { video: { facingMode: STATE.currentFacing } },  // ลองแบบง่ายก่อน
+    { video: true },                                   // ถ้าไม่ได้ลองแบบเรียบสุด
+  ];
+
+  let lastError = null;
+  for (const constraints of constraintsList) {
+    try {
+      STATE.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      break; // สำเร็จแล้วหยุด
+    } catch(e) {
+      lastError = e;
+      if (e.name === 'NotAllowedError' || e.name === 'SecurityError') {
+        // Permission denied จริงๆ หยุดลองเลย
+        break;
+      }
+      // ถ้า constraints ซับซ้อนเกิน ลอง fallback ต่อ
+    }
+  }
+
+  if (!STATE.stream) {
+    // *** แก้ไขจุดที่ 3: แสดง Upload Fallback ***
+    if (lastError && (lastError.name === 'NotAllowedError' || lastError.name === 'SecurityError')) {
+      showPermWarning();
+      showCheckUploadFallback();
+      showToast('กล้องถูกบล็อก — กรุณาใช้ปุ่มอัปโหลดรูปภาพแทน', 'warning');
+    } else if (lastError && lastError.name === 'NotFoundError') {
+      showToast('ไม่พบกล้องในอุปกรณ์นี้ — กรุณาใช้ปุ่มอัปโหลดรูปภาพ', 'warning');
+      showCheckUploadFallback();
+    } else {
+      showToast('ไม่สามารถเปิดกล้องได้: ' + (lastError ? lastError.name : 'Unknown') + ' — ลองใช้ปุ่มอัปโหลดรูปภาพ', 'error');
+      showCheckUploadFallback();
+    }
+    return;
+  }
+
+  // กล้องเปิดได้แล้ว
+  const video = document.getElementById('videoEl');
+  video.srcObject = STATE.stream;
+  document.getElementById('camPlaceholder').style.display = 'none';
+  document.getElementById('checkUploadFallback').classList.remove('show');
+  document.getElementById('btnStartCamera').style.display = 'none';
+  document.getElementById('btnStopCamera').style.display = '';
+  document.getElementById('btnFlip').style.display = '';
+  hidePermWarning();
+  setModeLabel('🔴', '#ef4444', 'กำลังสแกน...');
+
+  await video.play().catch(e => console.warn('video.play:', e));
+  STATE.checkInterval = setInterval(runFaceCheck, 800);
+}
+
+function showCheckUploadFallback() {
+  document.getElementById('camPlaceholder').style.display = 'none';
+  document.getElementById('checkUploadFallback').classList.add('show');
+}
+
+function stopCamera() {
+  if (STATE.stream) { STATE.stream.getTracks().forEach(t => t.stop()); STATE.stream = null; }
+  clearInterval(STATE.checkInterval);
+  document.getElementById('camPlaceholder').style.display = 'flex';
+  document.getElementById('checkUploadFallback').classList.remove('show');
+  document.getElementById('btnStartCamera').style.display = '';
+  document.getElementById('btnStopCamera').style.display = 'none';
+  document.getElementById('btnFlip').style.display = 'none';
+  const cv = document.getElementById('overlayCanvas');
+  cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+  setModeLabel('⚫','#ccc','รอเปิดกล้อง');
+}
+
+async function switchCameraFacing() {
+  STATE.currentFacing = STATE.currentFacing === 'user' ? 'environment' : 'user';
+  stopCamera();
+  setTimeout(startCamera, 300);
+}
+
+// ============================================================
+// UPLOAD FALLBACK — เช็คชื่อผ่านรูปภาพ
+// ============================================================
+async function processCheckUpload(input) {
+  if (!input.files || !input.files[0]) return;
+  if (!STATE.aiReady) { showToast('AI ยังไม่พร้อม รอสักครู่', 'warning'); return; }
+
+  showResult('checkResultBox', '🔍 กำลังวิเคราะห์รูปภาพ...', 'info');
+  showToast('🔍 กำลังสแกนใบหน้าจากรูปภาพ...', 'info');
+
+  const img = new Image();
+  img.src = URL.createObjectURL(input.files[0]);
+  img.onload = async () => {
+    try {
+      if (!STATE.labeledDescriptors || STATE.labeledDescriptors.length === 0) {
+        showResult('checkResultBox', '⚠️ ยังไม่มีนักเรียนลงทะเบียนในระบบ', 'warning');
+        return;
+      }
+
+      const det = await faceapi
+        .detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (!det) {
+        showResult('checkResultBox', '❌ ไม่พบใบหน้าในรูปภาพ กรุณาใช้รูปที่เห็นหน้าชัดเจน', 'error');
+        showToast('ไม่พบใบหน้าในรูป', 'error');
+        return;
+      }
+
+      const matcher = new faceapi.FaceMatcher(STATE.labeledDescriptors, 0.55);
+      const match   = matcher.findBestMatch(det.descriptor);
+
+      if (match.label !== 'unknown') {
+        autoCheckIn(match.label);
+      } else {
+        showResult('checkResultBox', '❓ ไม่พบนักเรียนที่ตรงกันในระบบ', 'warning');
+        showToast('ไม่รู้จักใบหน้านี้ในระบบ', 'warning');
+      }
+    } catch(e) {
+      showResult('checkResultBox', 'เกิดข้อผิดพลาด: ' + e.message, 'error');
+    } finally {
+      URL.revokeObjectURL(img.src);
+      input.value = ''; // reset input
+    }
+  };
+  img.onerror = () => {
+    showResult('checkResultBox', '❌ ไม่สามารถโหลดรูปภาพได้', 'error');
+    URL.revokeObjectURL(img.src);
+  };
+}
+
+// ============================================================
+// FACE CHECK LOOP (กล้อง)
+// ============================================================
+async function runFaceCheck() {
+  if (!STATE.aiReady || !STATE.stream) return;
+  const video = document.getElementById('videoEl');
+  if (video.readyState < 2) return;
+
+  const canvas = document.getElementById('overlayCanvas');
+  const displaySize = { width: video.videoWidth, height: video.videoHeight };
+  faceapi.matchDimensions(canvas, displaySize);
+
+  try {
+    const detections = await faceapi
+      .detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
+      .withFaceLandmarks()
+      .withFaceDescriptors();
+
+    const ctx     = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const resized = faceapi.resizeResults(detections, displaySize);
+
+    document.getElementById('faceCountLabel').textContent =
+      detections.length > 0 ? `พบ ${detections.length} ใบหน้า` : '';
+
+    if (detections.length === 0) {
+      setModeLabel('🔴','#ef4444','ไม่พบใบหน้า');
+      return;
+    }
+
+    if (!STATE.labeledDescriptors || STATE.labeledDescriptors.length === 0) {
+      setModeLabel('🟡','#f59e0b','ยังไม่มีนักเรียนลงทะเบียน');
+      resized.forEach(d => {
+        const b = d.detection.box;
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+        ctx.strokeRect(b.x, b.y, b.width, b.height);
+      });
+      return;
+    }
+
+    const matcher = new faceapi.FaceMatcher(STATE.labeledDescriptors, 0.55);
+    resized.forEach(d => {
+      const match = matcher.findBestMatch(d.descriptor);
+      const box   = d.detection.box;
+      const known = match.label !== 'unknown';
+      const color = known ? '#22c55e' : '#ef4444';
+
+      ctx.strokeStyle = color; ctx.lineWidth = 3;
+      ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+      const label = known ? getStudentName(match.label) : 'ไม่รู้จัก';
+      const txtW  = ctx.measureText(label).width + 16;
+      ctx.fillStyle = color;
+      ctx.fillRect(box.x, box.y - 26, txtW, 26);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 13px Sarabun, sans-serif';
+      ctx.fillText(label, box.x + 8, box.y - 8);
+
+      if (known && !STATE.todayChecked.has(match.label)) {
+        STATE.todayChecked.add(match.label);
+        autoCheckIn(match.label);
+      }
+    });
+    setModeLabel('🟢','#22c55e',`ตรวจพบ ${resized.length} ใบหน้า`);
+  } catch(e) {
+    console.error('runFaceCheck:', e);
+  }
+}
+
+function getStudentName(studentId) {
+  const s = STATE.students.find(s => s.studentId === studentId);
+  return s ? s.name : studentId;
+}
+
+async function autoCheckIn(studentId) {
+  try {
+    const res = await callSheets('markAttendance', { studentId, status:'มา' });
+    if (res.success) {
+      showToast('✅ ' + res.message, 'success');
+      addLogEntry(res.student, res.timeNow || new Date().toTimeString().slice(0,5), 'มา');
+      loadDailySummaryCards();
+      showResult('checkResultBox', res.message, 'success');
+    } else if (res.alreadyChecked) {
+      showResult('checkResultBox', res.message, 'warning');
+    } else {
+      showToast(res.error, 'error');
+    }
+  } catch(e) { console.error('autoCheckIn:', e); }
+}
+
+async function loadTodayChecked() {
+  try {
+    const res = await callSheets('getAttendance', { date: todayISO() });
+    if (res.success) {
+      (res.records || []).forEach(r => {
+        STATE.todayChecked.add(r.studentId);
+        addLogEntry({ name: r.name, class: r.class }, r.checkInTime, r.status);
+      });
+    }
+  } catch(e) {}
+}
+
+function setModeLabel(icon, color, text) {
+  document.getElementById('modeDot').style.background = color;
+  document.getElementById('modeLabel').textContent = text;
+}
+
+function addLogEntry(student, time, status) {
+  const list = document.getElementById('logList');
+  if (list.firstElementChild && list.firstElementChild.tagName === 'P') list.innerHTML = '';
+  const colors = { มา:'#d4edda', สาย:'#fff3cd', ลา:'#d1ecf1', ขาด:'#f8d7da' };
+  const icons  = { มา:'✅', สาย:'🕐', ลา:'📋', ขาด:'❌' };
+  const el = document.createElement('div');
+  el.style.cssText = `background:${colors[status]||'#f8f9fa'};border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px;animation:slideUp .3s ease`;
+  el.innerHTML = `
+    <span style="font-size:20px">${icons[status]||'👤'}</span>
+    <div style="flex:1">
+      <div style="font-weight:600;font-size:13px">${escHtml((student||{}).name||'')}</div>
+      <div style="font-size:12px;color:var(--gray-500)">${escHtml((student||{}).class||'')} · ${time||''}</div>
+    </div>
+    <span style="font-size:12px;font-weight:600">${status}</span>
+  `;
+  list.prepend(el);
+}
+
+// ============================================================
+// DAILY SUMMARY CARDS
+// ============================================================
+async function loadDailySummaryCards() {
+  try {
+    const res = await callSheets('getDailySummary', { date: todayISO() });
+    if (res.success) {
+      document.getElementById('sc-total').textContent   = res.total;
+      document.getElementById('sc-present').textContent = res.present;
+      document.getElementById('sc-late').textContent    = res.late;
+      document.getElementById('sc-leave').textContent   = res.leave;
+      document.getElementById('sc-absent').textContent  = res.absent;
+      const pct = res.total > 0 ? Math.round(((res.present + res.late) / res.total) * 100) : 0;
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressPct').textContent  = pct + '%';
+    }
+  } catch(e) {}
+}
+
+// ============================================================
+// REGISTER — CAMERA
+// ============================================================
+async function startRegCamera() {
+  try {
+    // ลอง constraints หลายแบบ (แก้ไขเหมือนกัน)
+    let stream = null;
+    const tryList = [
+      { video: { facingMode: 'user' } },
+      { video: true },
+    ];
+    for (const c of tryList) {
+      try { stream = await navigator.mediaDevices.getUserMedia(c); break; }
+      catch(e) {
+        if (e.name === 'NotAllowedError' || e.name === 'SecurityError') {
+          // Permission denied — ใช้ upload แทน
+          document.getElementById('regUploadFallback').classList.add('show');
+          document.getElementById('regCamPlaceholder').style.display = 'none';
+          showToast('กล้องถูกบล็อก — กรุณาใช้ปุ่มอัปโหลดรูปภาพแทน', 'warning');
+          return;
+        }
+      }
+    }
+    if (!stream) {
+      document.getElementById('regUploadFallback').classList.add('show');
+      showToast('ไม่สามารถเปิดกล้องได้ — กรุณาอัปโหลดรูปแทน', 'warning');
+      return;
+    }
+
+    STATE.regStream = stream;
+    const video = document.getElementById('regVideoEl');
+    video.srcObject = stream;
+    await video.play().catch(e => console.warn('regVideo.play:', e));
+
+    document.getElementById('regCamPlaceholder').style.display = 'none';
+    document.getElementById('regUploadFallback').classList.remove('show');
+    document.getElementById('btnRegOpenCam').style.display = 'none';
+    document.getElementById('btnCapture').disabled = false;
+
+    // Live face detection overlay
+    const cv = document.getElementById('regOverlayCanvas');
+    STATE.regDetectLoop = setInterval(async () => {
+      if (!STATE.regStream || !STATE.aiReady) { clearInterval(STATE.regDetectLoop); return; }
+      if (video.readyState < 2) return;
+      faceapi.matchDimensions(cv, { width: video.videoWidth, height: video.videoHeight });
+      const dets = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence:.5 })).withFaceLandmarks();
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0,0,cv.width,cv.height);
+      faceapi.resizeResults(dets, { width:video.videoWidth, height:video.videoHeight }).forEach(d => {
+        const b = d.detection.box;
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 3;
+        ctx.strokeRect(b.x, b.y, b.width, b.height);
+      });
+    }, 500);
+  } catch(e) {
+    showToast('ไม่สามารถเปิดกล้อง: ' + e.message, 'error');
+    document.getElementById('regUploadFallback').classList.add('show');
+  }
+}
+
+async function captureFrame() {
+  if (!STATE.aiReady) { showToast('AI ยังไม่พร้อม', 'warning'); return; }
+  const video = document.getElementById('regVideoEl');
+  if (!video.srcObject) { showToast('กรุณาเปิดกล้องก่อน', 'warning'); return; }
+  showResult('regResultBox','🔍 กำลังตรวจจับใบหน้า...','info');
+  await detectAndSaveFace(video);
+}
+
+// ============================================================
+// UPLOAD FALLBACK — ลงทะเบียน
+// ============================================================
+async function processRegUpload(input) {
+  if (!input.files || !input.files[0]) return;
+  if (!STATE.aiReady) { showToast('AI ยังไม่พร้อม', 'warning'); return; }
+  showResult('regResultBox','🔍 กำลังวิเคราะห์รูปภาพ...','info');
+  const img = new Image();
+  img.src = URL.createObjectURL(input.files[0]);
+  img.onload = async () => {
+    await detectAndSaveFace(img);
+    URL.revokeObjectURL(img.src);
+    input.value = '';
+  };
+}
+
+// ฟังก์ชันกลาง: ตรวจจับใบหน้าจาก video หรือ image element
+async function detectAndSaveFace(source) {
+  try {
+    const det = await faceapi
+      .detectSingleFace(source, new faceapi.SsdMobilenetv1Options({ minConfidence:.45 }))
+      .withFaceLandmarks()
+      .withFaceDescriptor();
+
+    if (!det) {
+      showResult('regResultBox','❌ ไม่พบใบหน้าในภาพ กรุณาหันหน้าตรงๆ แล้วลองใหม่','error');
+      return;
+    }
+
+    STATE.faceDescriptor = Array.from(det.descriptor);
+
+    // Snapshot
+    const canvas = document.getElementById('snapCanvas');
+    canvas.width  = source.videoWidth || source.naturalWidth || source.width;
+    canvas.height = source.videoHeight || source.naturalHeight || source.height;
+    const ctx = canvas.getContext('2d');
+    ctx.save(); ctx.scale(-1,1); ctx.drawImage(source, -canvas.width, 0); ctx.restore();
+
+    // วาด bounding box
+    const scaleX = canvas.width  / (source.videoWidth  || source.naturalWidth  || source.width);
+    const scaleY = canvas.height / (source.videoHeight || source.naturalHeight || source.height);
+    const b = det.detection.box;
+    ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 4;
+    ctx.strokeRect(canvas.width - (b.x + b.width)*scaleX, b.y*scaleY, b.width*scaleX, b.height*scaleY);
+
+    document.getElementById('snapPreview').src = canvas.toDataURL('image/jpeg', 0.85);
+    document.getElementById('snapPreview').style.display = 'block';
+    document.getElementById('snapPlaceholder').style.display = 'none';
+    document.getElementById('faceDataInfo').style.display = 'block';
+    showResult('regResultBox','✅ ตรวจพบใบหน้าแล้ว กรุณากรอกข้อมูลและกดบันทึก','success');
+    document.getElementById('btnRegister').disabled = false;
+
+    // หยุดกล้องลงทะเบียน
+    if (STATE.regStream) { STATE.regStream.getTracks().forEach(t => t.stop()); STATE.regStream = null; }
+    clearInterval(STATE.regDetectLoop);
+  } catch(e) {
+    showResult('regResultBox','เกิดข้อผิดพลาด: ' + e.message,'error');
+  }
+}
+
+function resetCapture() {
+  STATE.faceDescriptor = null;
+  document.getElementById('snapPreview').style.display = 'none';
+  document.getElementById('snapPlaceholder').style.display = 'block';
+  document.getElementById('faceDataInfo').style.display = 'none';
+  document.getElementById('btnRegister').disabled = true;
+  document.getElementById('btnCapture').disabled = true;
+  document.getElementById('btnRegOpenCam').style.display = '';
+  document.getElementById('regCamPlaceholder').style.display = 'flex';
+  document.getElementById('regUploadFallback').classList.remove('show');
+  hideResult('regResultBox');
+}
+
+async function submitRegister() {
+  const studentId    = document.getElementById('regStudentId').value.trim();
+  const name         = document.getElementById('regName').value.trim();
+  const studentClass = document.getElementById('regClass').value;
+  const dept         = document.getElementById('regDept').value.trim();
+
+  if (!studentId || !name) {
+    showResult('regResultBox','กรุณากรอกรหัสนักเรียนและชื่อ-สกุล','error'); return;
+  }
+  if (!STATE.faceDescriptor) {
+    showResult('regResultBox','กรุณาสแกนใบหน้าหรืออัปโหลดรูปก่อน','error'); return;
+  }
+
+  const btn = document.getElementById('btnRegister');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> กำลังบันทึก...';
+
+  try {
+    const res = await callSheets('registerFace', {
+      studentId, name, class: studentClass, department: dept,
+      faceDescriptor: STATE.faceDescriptor
+    });
+    if (res.success) {
+      showToast(res.message, 'success');
+      showResult('regResultBox', res.message, 'success');
+      document.getElementById('regStudentId').value = '';
+      document.getElementById('regName').value = '';
+      document.getElementById('regClass').value = '';
+      document.getElementById('regDept').value = '';
+      resetCapture();
+      loadStudents();
+    } else {
+      showResult('regResultBox', res.error || 'เกิดข้อผิดพลาด', 'error');
+    }
+  } catch(e) {
+    showResult('regResultBox', 'เกิดข้อผิดพลาด: ' + e.message, 'error');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<span>💾</span> บันทึกลงทะเบียน';
+}
+
+// ============================================================
+// SUMMARY TAB
+// ============================================================
+async function loadSummaryDate() {
+  const date = document.getElementById('summaryDate').value;
+  if (!date) return;
+  try {
+    const [summRes, attRes] = await Promise.all([
+      callSheets('getDailySummary', { date }),
+      callSheets('getAttendance',   { date }),
+    ]);
+    if (summRes.success) {
+      document.getElementById('sum-total').textContent   = summRes.total;
+      document.getElementById('sum-present').textContent = summRes.present;
+      document.getElementById('sum-late').textContent    = summRes.late;
+      document.getElementById('sum-leave').textContent   = summRes.leave;
+      document.getElementById('sum-absent').textContent  = summRes.absent;
+    }
+    if (attRes.success) renderSummaryTable(attRes.records || [], date);
+  } catch(e) { showToast('เกิดข้อผิดพลาด: ' + e.message, 'error'); }
+}
+
+function renderSummaryTable(records, date) {
+  const tbody   = document.getElementById('summaryTbody');
+  const checked = new Set(records.map(r => r.studentId));
+  const allRows = [...records];
+  STATE.students.forEach(s => {
+    if (!checked.has(s.studentId))
+      allRows.push({ studentId: s.studentId, name: s.name, class: s.class, status:'ขาด', checkInTime:'-' });
+  });
+  if (allRows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--gray-500)">ไม่มีข้อมูลในวันที่เลือก</td></tr>';
+    return;
+  }
+  const sc = { มา:'badge-green', สาย:'badge-yellow', ลา:'badge-blue', ขาด:'badge-red' };
+  tbody.innerHTML = allRows.map((r,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${escHtml(r.studentId)}</td>
+      <td style="font-weight:500">${escHtml(r.name)}</td>
+      <td>${escHtml(r.class||'-')}</td>
+      <td>${r.checkInTime||'-'}</td>
+      <td><span class="badge ${sc[r.status]||'badge-gray'}">${r.status}</span></td>
+      <td>
+        <button class="btn btn-outline btn-sm"
+          onclick="openEditModal('${escHtml(date)}','${escHtml(r.studentId)}','${escHtml(r.name)}','${escHtml(r.status)}','${escHtml(r.notes||'')}')">
+          ✏️ แก้ไข
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openEditModal(date, studentId, name, status, notes) {
+  STATE.editTarget = { date, studentId };
+  document.getElementById('editName').value   = name;
+  document.getElementById('editStatus').value = status;
+  document.getElementById('editNotes').value  = notes;
+  document.getElementById('editModal').classList.add('open');
+}
+function closeModal() { document.getElementById('editModal').classList.remove('open'); }
+
+async function saveEdit() {
+  const { date, studentId } = STATE.editTarget;
+  const status = document.getElementById('editStatus').value;
+  const notes  = document.getElementById('editNotes').value;
+  try {
+    const res = await callSheets('updateStatus', { date, studentId, status, notes });
+    if (res.success) {
+      showToast(res.message, 'success');
+      closeModal();
+      loadSummaryDate();
+      loadDailySummaryCards();
+    } else {
+      showToast(res.error || 'เกิดข้อผิดพลาด', 'error');
+    }
+  } catch(e) { showToast('เกิดข้อผิดพลาด: ' + e.message, 'error'); }
+}
+
+function exportCSV() {
+  const tbody = document.getElementById('summaryTbody');
+  const rows  = tbody.querySelectorAll('tr');
+  if (!rows.length) { showToast('ไม่มีข้อมูลให้ส่งออก','warning'); return; }
+  const date = document.getElementById('summaryDate').value;
+  let csv = '\uFEFF#,รหัสนักเรียน,ชื่อ-สกุล,ชั้นเรียน,เวลา,สถานะ\n';
+  rows.forEach(row => {
+    const cells = row.querySelectorAll('td');
+    if (cells.length >= 6) {
+      csv += [0,1,2,3,4,5].map(i => `"${cells[i].textContent.trim()}"`).join(',') + '\n';
+    }
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
+  a.download = `attendance_${date}.csv`;
+  a.click();
+  showToast('ส่งออก CSV สำเร็จ', 'success');
+}
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'summary') loadSummaryDate();
+  if (name === 'students') loadStudents();
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function todayISO() { return new Date().toISOString().slice(0,10); }
+
+function showToast(msg, type='info', duration=3500) {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => {
+    el.style.cssText += 'opacity:0;transform:translateY(20px);transition:all .3s';
+    setTimeout(() => el.remove(), 300);
+  }, duration);
+}
+
+function showResult(id, msg, type) {
+  const el = document.getElementById(id);
+  el.className = `result-box ${type}`;
+  el.innerHTML = msg;
+  el.style.display = 'block';
+}
+function hideResult(id) { document.getElementById(id).style.display = 'none'; }
+
+function escHtml(str) {
+  return String(str||'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+function getInitial(name) { return String(name||'?').trim().charAt(0).toUpperCase(); }
+
+document.getElementById('editModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+
+</body>
+</html>

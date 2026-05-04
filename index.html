@@ -461,6 +461,33 @@ input:focus, select:focus, textarea:focus {
 .modal-title { font-family:'Prompt',sans-serif; font-size:17px; font-weight:600; margin-bottom:16px; color: var(--pink); }
 .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:16px; }
 
+/* ===== SETUP BANNER ===== */
+.setup-banner {
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  color: #fff; padding: 20px 24px;
+  display: none;
+}
+.setup-banner.show { display: block; }
+.setup-banner h3 { font-size: 16px; margin-bottom: 10px; color: #ffd700; }
+.setup-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.setup-input {
+  flex: 1; min-width: 300px;
+  padding: 10px 14px; border-radius: 8px;
+  border: 2px solid rgba(255,255,255,.2);
+  background: rgba(255,255,255,.1);
+  color: #fff; font-size: 14px; font-family: monospace;
+}
+.setup-input::placeholder { color: rgba(255,255,255,.4); }
+.setup-input:focus { outline: none; border-color: #ffd700; }
+.setup-save {
+  padding: 10px 22px; background: #ffd700; color: #1a1a2e;
+  border: none; border-radius: 8px; font-weight: 700;
+  font-size: 14px; cursor: pointer;
+}
+.setup-save:hover { background: #ffe433; }
+.setup-hint { font-size: 12px; color: rgba(255,255,255,.6); margin-top: 8px; line-height: 1.6; }
+.setup-hint a { color: #ffd700; }
+
 @media (max-width: 768px) {
   .header-title h1 { font-size: 14px; }
   .tab-btn { padding: 12px 14px; font-size: 13px; }
@@ -474,6 +501,22 @@ input:focus, select:focus, textarea:focus {
 </style>
 </head>
 <body>
+
+<!-- ====== SETUP BANNER — ใส่ GAS URL ====== -->
+<div class="setup-banner" id="setupBanner">
+  <h3>⚙️ ขั้นตอนแรก: ใส่ Google Apps Script URL</h3>
+  <div class="setup-row">
+    <input class="setup-input" id="gasUrlInput" type="text"
+      placeholder="https://script.google.com/macros/s/AKfycb.../exec"/>
+    <button class="setup-save" onclick="saveGasUrl()">💾 บันทึก URL</button>
+    <button class="setup-save" style="background:#555;color:#fff" onclick="document.getElementById('setupBanner').classList.remove('show')">✕ ปิด</button>
+  </div>
+  <p class="setup-hint">
+    วิธีได้ URL: เปิด Apps Script → Deploy → New Deployment → Web App<br>
+    ตั้งค่า: Execute as = <b>Me</b> | Who has access = <b>Anyone</b> → กด Deploy → Copy URL<br>
+    ⚠️ ถ้า URL ถูกต้องแล้ว ปุ่มปิด (✕) ได้เลย จะจำไว้ในเครื่องนี้
+  </p>
+</div>
 
 <!-- HEADER -->
 <header class="header">
@@ -812,8 +855,26 @@ const STATE = {
   todayChecked:       new Set(),
   currentFacing:      'user',
   editTarget:         { date:'', studentId:'' },
-  cameraAvailable:    true,  // สมมติว่าใช้ได้ก่อน
+  cameraAvailable:    true,
 };
+
+// ============================================================
+// GAS URL — เก็บใน localStorage ของเครื่องผู้ใช้
+// ============================================================
+let GAS_URL = localStorage.getItem('gasUrl') || '';
+
+function saveGasUrl() {
+  const val = document.getElementById('gasUrlInput').value.trim();
+  if (!val || !val.startsWith('https://script.google.com')) {
+    alert('URL ไม่ถูกต้อง กรุณาใส่ URL ที่ขึ้นต้นด้วย https://script.google.com');
+    return;
+  }
+  GAS_URL = val;
+  localStorage.setItem('gasUrl', GAS_URL);
+  document.getElementById('setupBanner').classList.remove('show');
+  showToast('✅ บันทึก URL สำเร็จ กำลังโหลดข้อมูล...', 'success');
+  loadStudents(); loadClasses(); loadDailySummaryCards(); loadTodayChecked();
+}
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
 
@@ -822,12 +883,20 @@ const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
 // ============================================================
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('summaryDate').value = todayISO();
+
+  // แสดง setup banner ถ้ายังไม่มี URL
+  if (!GAS_URL) {
+    document.getElementById('setupBanner').classList.add('show');
+  } else {
+    document.getElementById('gasUrlInput').value = GAS_URL;
+  }
+
   await loadAIModels();
   loadStudents();
   loadClasses();
   loadDailySummaryCards();
   loadTodayChecked();
-  checkCameraAvailability(); // ตรวจสอบกล้องล่วงหน้า
+  checkCameraAvailability();
 });
 
 // ตรวจสอบ permission กล้องล่วงหน้า (ไม่บังคับเปิด)
@@ -882,27 +951,26 @@ function setAIStatus(state, label) {
 }
 
 // ============================================================
-// SHEETS API
+// API — ใช้ fetch แทน google.script.run (GitHub Pages version)
 // ============================================================
-function callSheets(action, params) {
-  return new Promise((resolve, reject) => {
-    if (typeof google === 'undefined') { resolve(getMockData(action)); return; }
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .processRequest(action, params || {});
-  });
-}
-
-function getMockData(action) {
-  if (action === 'getStudents') return { success: true, students: [] };
-  if (action === 'getClasses') return { success: true, classes: [
-    { className:'AIT101', department:'เทคโนโลยีการอาหาร', year:'1' },
-    { className:'BT101',  department:'เทคโนโลยีชีวภาพ',   year:'1' },
-  ]};
-  if (action === 'getDailySummary') return { success:true, total:0, present:0, late:0, leave:0, absent:0 };
-  if (action === 'getAttendance')   return { success:true, records:[] };
-  return { success: true };
+async function callSheets(action, params) {
+  if (!GAS_URL) {
+    document.getElementById('setupBanner').classList.add('show');
+    throw new Error('กรุณาตั้งค่า Google Apps Script URL ก่อน');
+  }
+  try {
+    const res = await fetch(GAS_URL, {
+      method:  'POST',
+      // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body:    JSON.stringify({ action, params: params || {} }),
+    });
+    if (!res.ok) throw new Error('HTTP Error: ' + res.status);
+    return await res.json();
+  } catch(e) {
+    console.warn('callSheets error:', e.message);
+    throw e;
+  }
 }
 
 // ============================================================
